@@ -1,5 +1,15 @@
 # rag-docs-assistant
 
+> ### Fork Extensions, Streaming UI & Verification (`Henil-Patel-dev`)
+> Forked from [`adilKhan72/rag-docs-assistant`](https://github.com/adilKhan72/rag-docs-assistant) (MIT). Surgical Delta commits added on top of upstream:
+> 1. **Google Gemini Provider (`ragdocs/llm/gemini_provider.py`, `ragdocs/llm/factory.py`, `ragdocs/config.py`)**: Added zero-SDK `httpx` Gemini `generateContent` adapter supporting native `responseSchema` structured output (stripping unsupported JSON Schema keys like `additionalProperties` before sending and enforcing Pydantic `extra="forbid"` locally) plus `SAFETY`/`PROMPT_BLOCKED` refusal mapping.
+> 2. **SSE Streaming Endpoint & CORS (`ragdocs/api.py`)**: Added `POST /ask/stream` streaming typed `retrieval` (hits + similarity vs. abstain threshold) and verified `answer` Server-Sent Events.
+> 3. **Next.js Citation-Drawer UI (`frontend/`)**: Added interactive TypeScript/Next.js 15 App Router UI streaming `/ask/stream`, rendering clickable inline `[n]` citation pills, highlighting matching chunks in the source drawer, and surfacing Stage 1/2 abstention reasons (with an offline demo fallback).
+>
+> **Observed Verification:**
+> - `.venv/bin/pytest -v`: **27 passed, 16 skipped** *(16 DB integration tests require live PostgreSQL + `pgvector` via `DATABASE_URL`)*
+> - `frontend` `next build` + `tsc` + `eslint`: **Compiled & statically generated 4/4 routes cleanly**
+
 Retrieval-augmented question answering over a document collection, built the way I'd put RAG into production:
 **hybrid retrieval, answers that cite their sources (and are checked for it), and evals that gate every pull request.**
 

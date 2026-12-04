@@ -1,7 +1,10 @@
+import json
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from ragdocs.db import connect, migrate
@@ -23,6 +26,12 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="rag-docs-assistant", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in settings.allowed_origins.split(",") if o.strip()],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 
 class DocumentIn(BaseModel):
@@ -76,3 +85,36 @@ def ask(request: AskRequest, embedder: Embedder = Depends(get_embedder), provide
     except ProviderError as e:
         raise HTTPException(status_code=502, detail=str(e))
     return {"question": request.question, "provider": provider.name, **asdict(result)}
+
+
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+@app.post("/ask/stream")
+def ask_stream(
+    request: AskRequest,
+    embedder: Embedder = Depends(get_embedder),
+    provider: LLMProvider = Depends(get_provider),
+) -> StreamingResponse:
+    def generate():
+        with connect() as conn:
+            hits = search(conn, embedder, request.question, top_k=settings.context_chunks)
+
+        best_similarity = max((h.similarity or 0.0 for h in hits), default=0.0)
+        yield _sse(
+            "retrieval",
+            {
+                "hits": [asdict(h) for h in hits],
+                "best_similarity": round(best_similarity, 4),
+                "threshold": settings.abstain_below_similarity,
+            },
+        )
+        try:
+            result = answer_question(request.question, hits, provider, settings.abstain_below_similarity)
+        except (FixtureMissingError, ProviderError) as e:
+            yield _sse("error", {"detail": str(e)})
+            return
+        yield _sse("answer", {"question": request.question, "provider": provider.name, **asdict(result)})
+
+    return StreamingResponse(generate(), media_type="text/event-stream")

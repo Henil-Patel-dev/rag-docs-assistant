@@ -18,14 +18,17 @@ class Settings(BaseSettings):
     abstain_below_similarity: float = 0.62
     context_chunks: int = 5
 
-    # fixture | anthropic | openai | ollama. fixture needs no keys or network (tests, CI, demos).
+    # fixture | anthropic | openai | gemini | ollama. fixture needs no keys or network (tests, CI, demos).
     llm_provider: str = "fixture"
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
     openai_api_key: str | None = None
     openai_model: str = "gpt-4.1-mini"
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2:3b"
+    allowed_origins: str = "http://localhost:3000"
 
 
 settings = Settings()

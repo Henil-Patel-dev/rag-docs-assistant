@@ -18,6 +18,10 @@ def build_provider(config: Settings) -> LLMProvider:
         from ragdocs.llm.openai_provider import OpenAIProvider
 
         return OpenAIProvider(model=config.openai_model, api_key=config.openai_api_key)
+    if config.llm_provider == "gemini":
+        from ragdocs.llm.gemini_provider import GeminiProvider
+
+        return GeminiProvider(model=config.gemini_model, api_key=config.gemini_api_key)
     if config.llm_provider == "ollama":
         from ragdocs.llm.ollama_provider import OllamaProvider
 
