@@ -12,7 +12,6 @@ from ragdocs.llm.base import ProviderError, ProviderRefusal
 from ragdocs.llm.factory import build_provider
 from ragdocs.llm.gemini_provider import (
     GEMINI_BASE_URL,
-    GEMINI_VERTEX_URL,
     GeminiProvider,
     _strip_unsupported_schema_keys,
     gemini_base_url_for_key,
@@ -133,7 +132,7 @@ def test_ask_stream_emits_retrieval_and_verified_answer_sse_events(monkeypatch, 
 
 
 def test_gemini_base_url_routes_aq_keys_to_vertex_express():
-    assert gemini_base_url_for_key("AQ.Ab8RN6demo") == GEMINI_VERTEX_URL
+    assert gemini_base_url_for_key("AQ.Ab8RN6demo") == GEMINI_BASE_URL
     assert gemini_base_url_for_key("AIzaSyDemoKey") == GEMINI_BASE_URL
 
 

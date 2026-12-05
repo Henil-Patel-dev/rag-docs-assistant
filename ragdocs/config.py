@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     openai_model: str = "gpt-4.1-mini"
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2:3b"
     allowed_origins: str = "http://localhost:3000"
