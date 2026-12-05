@@ -1,4 +1,4 @@
-# rag-docs-assistant
+# RAG Docs Assistant
 
 > ### Fork Extensions, Streaming UI & Verification (`Henil-Patel-dev`)
 > Forked from [`adilKhan72/rag-docs-assistant`](https://github.com/adilKhan72/rag-docs-assistant) (MIT). Surgical Delta commits added on top of upstream:

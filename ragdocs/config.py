@@ -6,8 +6,10 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://rag:rag@localhost:5432/rag"
 
-    # Local ONNX model (ADR-0002). The schema's vector column is sized to match.
+    # Local ONNX model (ADR-0002) or "gemini" for lightweight cloud deployments.
+    embedding_provider: str = "fastembed"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    gemini_embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 384
 
     chunk_size: int = 800
@@ -29,6 +31,8 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2:3b"
     allowed_origins: str = "http://localhost:3000"
+    rate_limit_rpm: int = 20
+    allow_ingest: bool = True
 
 
 settings = Settings()

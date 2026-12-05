@@ -32,13 +32,19 @@ interface AskPayload {
 
 const API_BASE = process.env.NEXT_PUBLIC_RAG_API_URL ?? "http://localhost:8000";
 
+const SAMPLE_QUESTIONS = [
+  "How long is parental leave for secondary caregivers?",
+  "When is a doctor's note required for sick leave?",
+];
+
 const SAMPLE_DEMO: { hits: Hit[]; answer: AskPayload } = {
   hits: [
     {
       chunk_id: 14,
       source: "leave-policy.md",
       heading: "Leave policy > Parental leave",
-      content: "Primary caregivers receive 20 weeks of paid leave; secondary caregivers receive 6 weeks within 12 months.",
+      content:
+        "Primary caregivers receive 20 weeks of paid leave; secondary caregivers receive 6 weeks within 12 months.",
       score: 0.032787,
       similarity: 0.8421,
       ranks: { vector: 1, keyword: 1 },
@@ -47,7 +53,8 @@ const SAMPLE_DEMO: { hits: Hit[]; answer: AskPayload } = {
       chunk_id: 15,
       source: "leave-policy.md",
       heading: "Leave policy > Sick leave",
-      content: "A doctor's note is required after 3 consecutive working days of sick leave.",
+      content:
+        "A doctor's note is required after 3 consecutive working days of sick leave.",
       score: 0.016129,
       similarity: 0.674,
       ranks: { vector: 3 },
@@ -56,26 +63,44 @@ const SAMPLE_DEMO: { hits: Hit[]; answer: AskPayload } = {
   answer: {
     question: "How long is parental leave for secondary caregivers?",
     provider: "demo-snapshot",
-    answer: "Secondary caregivers receive 6 weeks of paid parental leave within 12 months [1].",
+    answer:
+      "Secondary caregivers receive 6 weeks of paid parental leave within 12 months [1].",
     abstained: false,
     reason: null,
-    citations: [{ n: 1, chunk_id: 14, source: "leave-policy.md", heading: "Leave policy > Parental leave" }],
-    sources: [{ n: 1, chunk_id: 14, source: "leave-policy.md", heading: "Leave policy > Parental leave" }],
+    citations: [
+      {
+        n: 1,
+        chunk_id: 14,
+        source: "leave-policy.md",
+        heading: "Leave policy > Parental leave",
+      },
+    ],
+    sources: [
+      {
+        n: 1,
+        chunk_id: 14,
+        source: "leave-policy.md",
+        heading: "Leave policy > Parental leave",
+      },
+    ],
     attempts: 1,
   },
 };
 
 export default function HomePage() {
-  const [question, setQuestion] = useState("How long is parental leave for secondary caregivers?");
-  const [status, setStatus] = useState<string>("idle");
+  const [question, setQuestion] = useState(SAMPLE_QUESTIONS[0]);
+  const [status, setStatus] = useState<"idle" | "retrieving" | "verifying" | "done" | "error">("idle");
   const [hits, setHits] = useState<Hit[]>(SAMPLE_DEMO.hits);
   const [result, setResult] = useState<AskPayload | null>(SAMPLE_DEMO.answer);
   const [selectedCitation, setSelectedCitation] = useState<number | null>(1);
   const [error, setError] = useState<string | null>(null);
 
-  async function runStream(e: React.FormEvent) {
-    e.preventDefault();
-    if (!question.trim()) return;
+  const isBusy = status === "retrieving" || status === "verifying";
+
+  async function executeQuery(queryText: string) {
+    const trimmed = queryText.trim();
+    if (!trimmed) return;
+
     setError(null);
     setStatus("retrieving");
     setHits([]);
@@ -86,7 +111,7 @@ export default function HomePage() {
       const res = await fetch(`${API_BASE}/ask/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question: trimmed }),
       });
       if (!res.ok || !res.body) {
         throw new Error(`HTTP ${res.status}`);
@@ -116,20 +141,34 @@ export default function HomePage() {
             setSelectedCitation(data.citations?.[0]?.n ?? null);
             setStatus("done");
           } else if (ev === "error") {
-            setError(data.detail ?? "Provider error");
+            setError(data.detail ?? "Provider returned an error.");
             setStatus("error");
           }
         }
       }
     } catch (err) {
       setError(
-        `Backend unreachable at ${API_BASE} (${err instanceof Error ? err.message : "network error"}). Showing local demo snapshot.`
+        `Could not reach ${API_BASE} (${err instanceof Error ? err.message : "network error"}). Showing cached sample snapshot below.`
       );
       setHits(SAMPLE_DEMO.hits);
       setResult(SAMPLE_DEMO.answer);
       setSelectedCitation(1);
-      setStatus("idle");
+      setStatus("error");
     }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void executeQuery(question);
+  }
+
+  function handleResetDemo() {
+    setError(null);
+    setQuestion(SAMPLE_QUESTIONS[0]);
+    setHits(SAMPLE_DEMO.hits);
+    setResult(SAMPLE_DEMO.answer);
+    setSelectedCitation(1);
+    setStatus("idle");
   }
 
   function renderAnswerWithPills(text: string) {
@@ -144,10 +183,11 @@ export default function HomePage() {
           key={idx}
           type="button"
           onClick={() => setSelectedCitation(num)}
-          className={`mx-0.5 inline-flex items-center rounded px-1.5 py-0.5 font-mono text-xs transition ${
+          aria-pressed={active}
+          className={`mx-0.5 inline-flex items-center rounded px-1.5 py-0.5 font-mono text-xs tabular-nums transition-colors duration-150 ${
             active
-              ? "bg-emerald-500 text-zinc-950 font-semibold"
-              : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25"
+              ? "bg-[#c2410c] font-semibold text-white"
+              : "border border-[#c2410c]/25 bg-[#c2410c]/10 text-[#9a3412] hover:bg-[#c2410c]/20"
           }`}
         >
           [{num}]
@@ -157,103 +197,199 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-6">
+    <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-10">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-black/10 pb-6">
         <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-emerald-400">
-            Hybrid RRF · pgvector + tsvector · Citation Verifier
+          <p className="font-mono text-[11px] uppercase tracking-widest text-[#c2410c]">
+            Hybrid RRF · pgvector + tsvector · Citation verifier
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-zinc-900">
             RAG Docs Assistant
           </h1>
         </div>
-        <span className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 font-mono text-xs text-zinc-300">
-          SSE Stream: {status}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-md border border-black/10 bg-white px-3 py-1.5 font-mono text-xs tabular-nums text-zinc-700">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isBusy
+                  ? "animate-pulse bg-[#c2410c]"
+                  : status === "error"
+                    ? "bg-amber-600"
+                    : "bg-emerald-600"
+              }`}
+            />
+            SSE: {status}
+          </span>
+        </div>
       </header>
 
-      <form onSubmit={runStream} className="mb-6 flex gap-3">
-        <input
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask a question about the indexed docs..."
-          className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100 outline-none focus:border-emerald-500"
-        />
-        <button
-          type="submit"
-          className="rounded-xl bg-emerald-500 px-5 py-3 text-sm font-medium text-zinc-950 hover:bg-emerald-400"
+      <form onSubmit={handleSubmit} className="mb-6 space-y-2.5">
+        <label
+          htmlFor="rag-question"
+          className="block font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-600"
         >
-          Ask &amp; Verify
-        </button>
+          Ask indexed documentation
+        </label>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <input
+            id="rag-question"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask a policy or engineering docs question..."
+            className="flex-1 rounded-lg border border-black/12 bg-white px-4 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors duration-150 focus:border-[#c2410c] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={isBusy || !question.trim()}
+            className="shrink-0 rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition-all duration-150 hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-40"
+          >
+            {isBusy ? "Verifying..." : "Ask & Verify"}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+          <span>Try:</span>
+          {SAMPLE_QUESTIONS.map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => setQuestion(sample)}
+              className="rounded border border-black/10 bg-[#f3f1eb] px-2 py-0.5 text-left text-xs text-zinc-700 transition-colors duration-150 hover:border-black/25 hover:text-zinc-900"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
       </form>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          {error}
+        <div
+          role="alert"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-700/25 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+        >
+          <span>{error}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void executeQuery(question)}
+              className="rounded border border-amber-800/30 bg-white px-2.5 py-1 font-medium text-amber-950 transition-colors duration-150 hover:bg-amber-100"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="px-2 py-1 text-amber-800 hover:text-amber-950"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="lg:col-span-7 rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-mono text-xs uppercase tracking-wider text-zinc-400">
+        <section className="rounded-xl border border-black/10 bg-white p-6 lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between gap-3 border-b border-black/8 pb-3">
+            <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-zinc-600">
               Verified Response
             </h2>
             {result && (
-              <span className="font-mono text-xs text-zinc-500">
+              <span className="font-mono text-xs tabular-nums text-zinc-500">
                 provider={result.provider} · attempts={result.attempts}
               </span>
             )}
           </div>
 
-          {result ? (
-            <div className="space-y-4">
+          {isBusy && !result ? (
+            <div className="space-y-3" aria-busy="true">
+              <div className="h-4 w-5/6 animate-pulse rounded bg-[#f3f1eb]" />
+              <div className="h-4 w-4/6 animate-pulse rounded bg-[#f3f1eb]" />
+              <div className="h-4 w-3/6 animate-pulse rounded bg-[#f3f1eb]" />
+            </div>
+          ) : result ? (
+            <div className="max-w-[65ch] space-y-4">
               {result.abstained && (
-                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 font-mono text-xs text-amber-300">
+                <div className="rounded-lg border border-amber-700/25 bg-amber-50 px-3.5 py-2.5 font-mono text-xs text-amber-950">
                   ABSTAINED ({result.reason ?? "insufficient_evidence"}) — Refused to guess beyond retrieved chunks
                 </div>
               )}
-              <p className="text-base leading-relaxed text-zinc-100">
+              <p className="text-[15px] leading-relaxed text-zinc-900">
                 {renderAnswerWithPills(result.answer)}
               </p>
             </div>
           ) : (
-            <p className="text-sm text-zinc-500">Submit a question to stream retrieval and verified citations.</p>
+            <div className="space-y-2 py-4">
+              <p className="text-sm font-medium text-zinc-800">No verified response yet</p>
+              <p className="text-sm text-zinc-600">
+                Submit a question above to run hybrid retrieval and citation verification.
+              </p>
+            </div>
           )}
         </section>
 
-        <aside className="lg:col-span-5 rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
-          <h2 className="mb-4 font-mono text-xs uppercase tracking-wider text-zinc-400">
-            Citation Drawer ({hits.length} Retrieved Passages)
-          </h2>
-          <div className="space-y-3">
-            {hits.map((hit, idx) => {
-              const n = idx + 1;
-              const isSelected = selectedCitation === n;
-              return (
-                <div
-                  key={hit.chunk_id}
-                  onClick={() => setSelectedCitation(n)}
-                  className={`cursor-pointer rounded-xl border p-3.5 transition ${
-                    isSelected
-                      ? "border-emerald-500/60 bg-emerald-500/10"
-                      : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
-                  }`}
-                >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-emerald-400">
-                      [{n}] {hit.source}
-                    </span>
-                    <span className="font-mono text-[11px] text-zinc-400">
-                      sim={hit.similarity ?? "n/a"} · rrf={hit.score.toFixed(4)}
-                    </span>
-                  </div>
-                  <p className="mb-1 text-xs font-medium text-zinc-300">{hit.heading}</p>
-                  <p className="text-xs leading-relaxed text-zinc-400">{hit.content}</p>
-                </div>
-              );
-            })}
+        <aside className="rounded-xl border border-black/10 bg-white p-6 lg:col-span-5">
+          <div className="mb-4 flex items-center justify-between border-b border-black/8 pb-3">
+            <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-zinc-600">
+              Citation Drawer ({hits.length})
+            </h2>
+            {hits.length === 0 && !isBusy && (
+              <button
+                type="button"
+                onClick={handleResetDemo}
+                className="text-xs font-medium text-[#c2410c] hover:underline"
+              >
+                Load sample snapshot
+              </button>
+            )}
           </div>
+
+          {status === "retrieving" && hits.length === 0 ? (
+            <div className="space-y-3" aria-busy="true">
+              {[1, 2].map((item) => (
+                <div key={item} className="rounded-lg border border-black/8 bg-[#faf9f5] p-3.5 space-y-2">
+                  <div className="h-3.5 w-36 animate-pulse rounded bg-[#e9e5dc]" />
+                  <div className="h-3 w-full animate-pulse rounded bg-[#e9e5dc]" />
+                  <div className="h-3 w-4/5 animate-pulse rounded bg-[#e9e5dc]" />
+                </div>
+              ))}
+            </div>
+          ) : hits.length === 0 ? (
+            <p className="py-4 text-sm text-zinc-600">
+              No matching passages were returned for this query.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {hits.map((hit, idx) => {
+                const n = idx + 1;
+                const isSelected = selectedCitation === n;
+                return (
+                  <button
+                    key={hit.chunk_id}
+                    type="button"
+                    onClick={() => setSelectedCitation(n)}
+                    aria-pressed={isSelected}
+                    className={`w-full rounded-lg border p-3.5 text-left transition-colors duration-150 ${
+                      isSelected
+                        ? "border-[#c2410c]/50 bg-[#c2410c]/[0.06]"
+                        : "border-black/10 bg-[#faf9f5] hover:border-black/20"
+                    }`}
+                  >
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="truncate font-mono text-xs font-semibold text-[#9a3412]">
+                        [{n}] {hit.source}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-600">
+                        sim={hit.similarity != null ? hit.similarity.toFixed(3) : "—"} · rrf={hit.score.toFixed(4)}
+                      </span>
+                    </div>
+                    <p className="mb-1 truncate text-xs font-medium text-zinc-900">
+                      {hit.heading || "—"}
+                    </p>
+                    <p className="text-xs leading-relaxed text-zinc-700">{hit.content}</p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </aside>
       </div>
     </main>

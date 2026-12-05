@@ -10,3 +10,4 @@ __pycache__/
 .fastembed_cache/
 frontend/node_modules/
 frontend/.next/
+frontend/tsconfig.tsbuildinfo

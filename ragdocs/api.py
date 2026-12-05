@@ -1,8 +1,10 @@
 import json
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -45,6 +47,23 @@ class IngestRequest(BaseModel):
     prune: bool = False
 
 
+_rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+
+
+def enforce_rate_limit(req: Request) -> None:
+    """Simple per-IP sliding-window guard for public demo ask endpoints."""
+    if settings.rate_limit_rpm <= 0:
+        return
+    ip = req.headers.get("x-forwarded-for", "").split(",")[0].strip() or (req.client.host if req.client else "unknown")
+    now = time.monotonic()
+    bucket = _rate_buckets[ip]
+    while bucket and now - bucket[0] > 60.0:
+        bucket.popleft()
+    if len(bucket) >= settings.rate_limit_rpm:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded. Try again in a minute.")
+    bucket.append(now)
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
@@ -52,6 +71,8 @@ def health() -> dict:
 
 @app.post("/ingest")
 def ingest_documents(request: IngestRequest, embedder: Embedder = Depends(get_embedder)) -> dict:
+    if not settings.allow_ingest:
+        raise HTTPException(status_code=403, detail="Public ingestion is disabled in demo mode")
     docs = [SourceDocument(d.source, d.text, d.title) for d in request.documents]
     with connect() as conn:
         return asdict(ingest(conn, docs, embedder, prune=request.prune))
@@ -74,7 +95,7 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
 
 
-@app.post("/ask")
+@app.post("/ask", dependencies=[Depends(enforce_rate_limit)])
 def ask(request: AskRequest, embedder: Embedder = Depends(get_embedder), provider: LLMProvider = Depends(get_provider)) -> dict:
     with connect() as conn:
         hits = search(conn, embedder, request.question, top_k=settings.context_chunks)
@@ -91,7 +112,7 @@ def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-@app.post("/ask/stream")
+@app.post("/ask/stream", dependencies=[Depends(enforce_rate_limit)])
 def ask_stream(
     request: AskRequest,
     embedder: Embedder = Depends(get_embedder),

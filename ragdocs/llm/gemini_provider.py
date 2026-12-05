@@ -6,6 +6,12 @@ import httpx
 from ragdocs.llm.base import ProviderError, ProviderRefusal
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+GEMINI_VERTEX_URL = "https://aiplatform.googleapis.com/v1/publishers/google"
+
+
+def gemini_base_url_for_key(api_key: str) -> str:
+    """Route AQ. Vertex Express keys to aiplatform.googleapis.com and AIza keys to AI Studio."""
+    return GEMINI_VERTEX_URL if api_key.startswith("AQ.") else GEMINI_BASE_URL
 
 
 def _strip_unsupported_schema_keys(node: Any) -> Any:
@@ -37,7 +43,7 @@ class GeminiProvider:
         self.model = model
         self.api_key = api_key
         self.client = client or httpx.Client(
-            base_url=GEMINI_BASE_URL,
+            base_url=gemini_base_url_for_key(api_key),
             timeout=120,
         )
 
