@@ -1,25 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #faf9f5;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f3f1eb;
-  --ink-primary: #18181b;
-  --ink-muted: #52525b;
-  --hairline: rgba(24, 24, 27, 0.09);
+  --bg-canvas: #f7f4ee;
+  --bg-surface: #fdfbf7;
+  --bg-subtle: #efe9df;
+  --ink-primary: #1f1b16;
+  --ink-muted: #5e554a;
+  --hairline: rgba(31, 27, 22, 0.1);
   --accent: #c2410c;
-  --font-sans: "Plus Jakarta Sans", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display), "Newsreader", Georgia, serif;
 }
 
 code, pre, .font-mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 ::selection {

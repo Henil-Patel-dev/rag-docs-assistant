@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface Hit {
   chunk_id: number;
@@ -31,6 +31,7 @@ interface AskPayload {
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_RAG_API_URL ?? "http://localhost:8000";
+const ABSTAIN_THRESHOLD = 0.62;
 
 const SAMPLE_QUESTIONS = [
   "How long is parental leave for secondary caregivers?",
@@ -96,8 +97,28 @@ export default function HomePage() {
   const [result, setResult] = useState<AskPayload | null>(SAMPLE_DEMO.answer);
   const [selectedCitation, setSelectedCitation] = useState<number | null>(1);
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const citationRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   const isBusy = status === "retrieving" || status === "verifying";
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const inInput = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
+      if (e.key === "/" && !inInput) {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  function focusCitation(num: number) {
+    setSelectedCitation(num);
+    citationRefs.current[num]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 
   async function executeQuery(queryText: string) {
     const trimmed = queryText.trim();
@@ -184,11 +205,11 @@ export default function HomePage() {
         <button
           key={idx}
           type="button"
-          onClick={() => setSelectedCitation(num)}
+          onClick={() => focusCitation(num)}
           aria-pressed={active}
           className={`mx-0.5 inline-flex items-center rounded px-1.5 py-0.5 font-mono text-xs tabular-nums transition-colors duration-150 ${
             active
-              ? "bg-[#c2410c] font-semibold text-white"
+              ? "bg-[#c2410c] font-medium text-white"
               : "border border-[#c2410c]/25 bg-[#c2410c]/10 text-[#9a3412] hover:bg-[#c2410c]/20"
           }`}
         >
@@ -200,27 +221,27 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-10">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-black/10 pb-6">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[rgba(31,27,22,0.12)] pb-6">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-widest text-[#c2410c]">
+          <p className="font-mono text-[11px] text-[#c2410c]">
             Hybrid RRF · pgvector + tsvector · Citation verifier
           </p>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-zinc-900">
+          <h1 className="font-display mt-1.5 text-3xl sm:text-4xl font-normal tracking-tight text-[#1f1b16]">
             RAG Docs Assistant
           </h1>
-          <p className="mt-1 text-xs text-zinc-600">
-            11 engineering handbook docs indexed (leave, on-call, APIs, security, SLAs) — answers cite sources or abstain.
+          <p className="mt-1.5 max-w-[60ch] text-sm text-[#5e554a]">
+            11 engineering handbook docs indexed (leave, on-call, APIs, security, SLAs). Every claim cites a retrieved passage or abstains below {ABSTAIN_THRESHOLD} cosine similarity.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-md border border-black/10 bg-white px-3 py-1.5 font-mono text-xs tabular-nums text-zinc-700">
+          <span className="inline-flex items-center gap-2 rounded border border-[rgba(31,27,22,0.12)] bg-[#fdfbf7] px-3 py-1.5 font-mono text-xs tabular-nums text-[#1f1b16]">
             <span
               className={`h-2 w-2 rounded-full ${
                 isBusy
                   ? "animate-pulse bg-[#c2410c]"
                   : status === "error"
                     ? "bg-amber-600"
-                    : "bg-emerald-600"
+                    : "bg-emerald-700"
               }`}
             />
             SSE: {status}
@@ -228,30 +249,39 @@ export default function HomePage() {
         </div>
       </header>
 
-      <form onSubmit={handleSubmit} className="mb-6 space-y-2.5">
+      <form onSubmit={handleSubmit} className="mb-8 space-y-3">
         <label
           htmlFor="rag-question"
-          className="block font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-600"
+          className="block text-xs font-medium text-[#5e554a]"
         >
           Ask indexed documentation
         </label>
         <div className="flex flex-col gap-2.5 sm:flex-row">
-          <input
-            id="rag-question"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask a policy or engineering docs question..."
-            className="flex-1 rounded-lg border border-black/12 bg-white px-4 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors duration-150 focus:border-[#c2410c] focus:outline-none"
-          />
+          <div className="relative flex-1">
+            <input
+              ref={inputRef}
+              id="rag-question"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask a policy or engineering docs question"
+              className="w-full rounded-lg border border-[rgba(31,27,22,0.14)] bg-[#fdfbf7] px-4 py-2.5 pr-10 text-sm text-[#1f1b16] placeholder:text-[#8c8173] transition-colors duration-150 focus:border-[#c2410c] focus:outline-none"
+            />
+            <kbd
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-[rgba(31,27,22,0.14)] bg-[#efe9df] px-1.5 py-0.5 font-mono text-[10px] text-[#5e554a]"
+            >
+              /
+            </kbd>
+          </div>
           <button
             type="submit"
             disabled={isBusy || !question.trim()}
-            className="shrink-0 rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition-all duration-150 hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-40"
+            className="shrink-0 rounded-lg bg-[#1f1b16] px-5 py-2.5 text-sm font-medium text-[#fdfbf7] transition-all duration-150 hover:bg-[#342e26] active:scale-[0.98] disabled:opacity-40"
           >
             {isBusy ? "Verifying..." : "Ask & Verify"}
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#5e554a]">
           <span>Demos:</span>
           {SAMPLE_QUESTIONS.map((sample) => (
             <button
@@ -261,7 +291,7 @@ export default function HomePage() {
                 setQuestion(sample);
                 void executeQuery(sample);
               }}
-              className="rounded border border-black/10 bg-[#f3f1eb] px-2.5 py-1 text-left text-xs text-zinc-700 transition-colors duration-150 hover:border-black/25 hover:text-zinc-900"
+              className="rounded border border-[rgba(31,27,22,0.12)] bg-[#efe9df]/70 px-2.5 py-1 text-left text-xs text-[#1f1b16] transition-colors duration-150 hover:border-[rgba(31,27,22,0.3)] hover:bg-[#efe9df]"
             >
               {sample}
             </button>
@@ -294,50 +324,50 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <section className="rounded-xl border border-black/10 bg-white p-6 lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between gap-3 border-b border-black/8 pb-3">
-            <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-zinc-600">
-              Verified Response
+      <div className="grid gap-8 border-t border-[rgba(31,27,22,0.12)] pt-8 lg:grid-cols-12">
+        <section className="rounded-lg border border-[rgba(31,27,22,0.1)] bg-[#fdfbf7] p-6 lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between gap-3 border-b border-[rgba(31,27,22,0.08)] pb-3">
+            <h2 className="text-xs font-medium text-[#5e554a]">
+              Verified response
             </h2>
             {result && (
-              <span className="font-mono text-xs tabular-nums text-zinc-500">
-                provider={result.provider} · attempts={result.attempts}
+              <span className="font-mono text-xs tabular-nums text-[#5e554a]">
+                {result.provider} · attempts {result.attempts}
               </span>
             )}
           </div>
 
           {isBusy && !result ? (
             <div className="space-y-3" aria-busy="true">
-              <div className="h-4 w-5/6 animate-pulse rounded bg-[#f3f1eb]" />
-              <div className="h-4 w-4/6 animate-pulse rounded bg-[#f3f1eb]" />
-              <div className="h-4 w-3/6 animate-pulse rounded bg-[#f3f1eb]" />
+              <div className="h-4 w-5/6 animate-pulse rounded bg-[#efe9df]" />
+              <div className="h-4 w-4/6 animate-pulse rounded bg-[#efe9df]" />
+              <div className="h-4 w-3/6 animate-pulse rounded bg-[#efe9df]" />
             </div>
           ) : result ? (
             <div className="max-w-[65ch] space-y-4">
               {result.abstained && (
-                <div className="rounded-lg border border-amber-700/25 bg-amber-50 px-3.5 py-2.5 font-mono text-xs text-amber-950">
-                  ABSTAINED ({result.reason ?? "insufficient_evidence"}) — Refused to guess beyond retrieved chunks
+                <div className="rounded border border-amber-700/25 bg-amber-50 px-3.5 py-2.5 font-mono text-xs text-amber-950">
+                  Abstained ({result.reason ?? "insufficient_evidence"}) — refused to guess beyond retrieved chunks
                 </div>
               )}
-              <p className="text-[15px] leading-relaxed text-zinc-900">
+              <p className="text-[15px] leading-relaxed text-[#1f1b16]">
                 {renderAnswerWithPills(result.answer)}
               </p>
             </div>
           ) : (
             <div className="space-y-2 py-4">
-              <p className="text-sm font-medium text-zinc-800">No verified response yet</p>
-              <p className="text-sm text-zinc-600">
+              <p className="text-sm font-medium text-[#1f1b16]">No verified response yet</p>
+              <p className="text-sm text-[#5e554a]">
                 Submit a question above to run hybrid retrieval and citation verification.
               </p>
             </div>
           )}
         </section>
 
-        <aside className="rounded-xl border border-black/10 bg-white p-6 lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between border-b border-black/8 pb-3">
-            <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-zinc-600">
-              Citation Drawer ({hits.length})
+        <aside className="lg:col-span-5 lg:border-l lg:border-[rgba(31,27,22,0.1)] lg:pl-6">
+          <div className="mb-4 flex items-center justify-between border-b border-[rgba(31,27,22,0.08)] pb-3">
+            <h2 className="text-xs font-medium text-[#5e554a]">
+              Retrieved passages · {hits.length}
             </h2>
             {hits.length === 0 && !isBusy && (
               <button
@@ -353,15 +383,15 @@ export default function HomePage() {
           {status === "retrieving" && hits.length === 0 ? (
             <div className="space-y-3" aria-busy="true">
               {[1, 2].map((item) => (
-                <div key={item} className="rounded-lg border border-black/8 bg-[#faf9f5] p-3.5 space-y-2">
-                  <div className="h-3.5 w-36 animate-pulse rounded bg-[#e9e5dc]" />
-                  <div className="h-3 w-full animate-pulse rounded bg-[#e9e5dc]" />
-                  <div className="h-3 w-4/5 animate-pulse rounded bg-[#e9e5dc]" />
+                <div key={item} className="rounded-lg border border-[rgba(31,27,22,0.08)] bg-[#fdfbf7] p-3.5 space-y-2">
+                  <div className="h-3.5 w-36 animate-pulse rounded bg-[#efe9df]" />
+                  <div className="h-3 w-full animate-pulse rounded bg-[#efe9df]" />
+                  <div className="h-3 w-4/5 animate-pulse rounded bg-[#efe9df]" />
                 </div>
               ))}
             </div>
           ) : hits.length === 0 ? (
-            <p className="py-4 text-sm text-zinc-600">
+            <p className="py-4 text-sm text-[#5e554a]">
               No matching passages were returned for this query.
             </p>
           ) : (
@@ -369,30 +399,72 @@ export default function HomePage() {
               {hits.map((hit, idx) => {
                 const n = idx + 1;
                 const isSelected = selectedCitation === n;
+                const simPct = hit.similarity != null ? Math.min(100, Math.max(0, hit.similarity * 100)) : 0;
+                const passesGate = (hit.similarity ?? 0) >= ABSTAIN_THRESHOLD;
                 return (
                   <button
                     key={hit.chunk_id}
+                    ref={(el) => {
+                      citationRefs.current[n] = el;
+                    }}
                     type="button"
                     onClick={() => setSelectedCitation(n)}
                     aria-pressed={isSelected}
                     className={`w-full rounded-lg border p-3.5 text-left transition-colors duration-150 ${
                       isSelected
-                        ? "border-[#c2410c]/50 bg-[#c2410c]/[0.06]"
-                        : "border-black/10 bg-[#faf9f5] hover:border-black/20"
+                        ? "border-[#c2410c]/55 bg-[#c2410c]/[0.06]"
+                        : "border-[rgba(31,27,22,0.1)] bg-[#fdfbf7] hover:border-[rgba(31,27,22,0.22)]"
                     }`}
                   >
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <span className="truncate font-mono text-xs font-semibold text-[#9a3412]">
+                      <span className="truncate font-mono text-xs font-medium text-[#9a3412]">
                         [{n}] {hit.source}
                       </span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-600">
-                        sim={hit.similarity != null ? hit.similarity.toFixed(3) : "—"} · rrf={hit.score.toFixed(4)}
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#5e554a]">
+                        RRF {hit.score.toFixed(4)}
                       </span>
                     </div>
-                    <p className="mb-1 truncate text-xs font-medium text-zinc-900">
+
+                    <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[10px] tabular-nums text-[#5e554a]">
+                      {hit.ranks?.vector != null && (
+                        <span className="rounded bg-[#efe9df] px-1.5 py-0.5">
+                          Vector #{hit.ranks.vector}
+                        </span>
+                      )}
+                      {hit.ranks?.keyword != null && (
+                        <span className="rounded bg-[#efe9df] px-1.5 py-0.5">
+                          Keyword #{hit.ranks.keyword}
+                        </span>
+                      )}
+                      {hit.similarity != null && (
+                        <span
+                          className={`ml-auto ${
+                            passesGate ? "text-emerald-800" : "text-amber-800"
+                          }`}
+                        >
+                          sim {hit.similarity.toFixed(3)} / {ABSTAIN_THRESHOLD}
+                        </span>
+                      )}
+                    </div>
+
+                    {hit.similarity != null && (
+                      <div className="relative mb-2 h-1 w-full overflow-hidden rounded-full bg-[#efe9df]">
+                        <div
+                          className={`h-full ${passesGate ? "bg-emerald-700" : "bg-amber-600"}`}
+                          style={{ width: `${simPct}%` }}
+                        />
+                        <span
+                          title={`Abstain gate ${ABSTAIN_THRESHOLD}`}
+                          className="absolute top-0 bottom-0 w-px bg-[#1f1b16]/50"
+                          style={{ left: `${ABSTAIN_THRESHOLD * 100}%` }}
+                        />
+                      </div>
+                    )}
+
+                    <p className="mb-1 truncate text-xs font-medium text-[#1f1b16]">
                       {hit.heading || "—"}
                     </p>
-                    <p className="text-xs leading-relaxed text-zinc-700">{hit.content}</p>
+                    <p className="text-xs leading-relaxed text-[#5e554a]">{hit.content}</p>
                   </button>
                 );
               })}
