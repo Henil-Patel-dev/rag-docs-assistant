@@ -35,9 +35,23 @@ const ABSTAIN_THRESHOLD = 0.62;
 
 const SAMPLE_QUESTIONS = [
   "How long is parental leave for secondary caregivers?",
-  "What is the on-call paging SLA?",
-  "What are the API rate-limit and pagination rules?",
+  "What is the on-call paging escalation policy?",
+  "What are the public API availability and latency SLOs?",
   "What is the office Wi-Fi password?",
+];
+
+const INDEXED_CORPUS = [
+  "api-guidelines.md",
+  "code-review.md",
+  "data-retention.md",
+  "deployments.md",
+  "expenses.md",
+  "incident-response.md",
+  "leave-policy.md",
+  "on-call.md",
+  "onboarding.md",
+  "security.md",
+  "service-levels.md",
 ];
 
 const SAMPLE_DEMO: { hits: Hit[]; answer: AskPayload } = {
@@ -96,6 +110,7 @@ export default function HomePage() {
   const [hits, setHits] = useState<Hit[]>(SAMPLE_DEMO.hits);
   const [result, setResult] = useState<AskPayload | null>(SAMPLE_DEMO.answer);
   const [selectedCitation, setSelectedCitation] = useState<number | null>(1);
+  const [showCorpus, setShowCorpus] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const citationRefs = useRef<Record<number, HTMLButtonElement | null>>({});
@@ -230,8 +245,28 @@ export default function HomePage() {
             RAG Docs Assistant
           </h1>
           <p className="mt-1.5 max-w-[60ch] text-sm text-[#5e554a]">
-            11 engineering handbook docs indexed (leave, on-call, APIs, security, SLAs). Every claim cites a retrieved passage or abstains below {ABSTAIN_THRESHOLD} cosine similarity.
+            11 engineering handbook docs indexed (leave, on-call, APIs, security, SLAs). Every claim cites a retrieved passage or abstains below {ABSTAIN_THRESHOLD} cosine similarity.{" "}
+            <button
+              type="button"
+              onClick={() => setShowCorpus((v) => !v)}
+              aria-expanded={showCorpus}
+              className="font-mono text-xs text-[#9a3412] underline decoration-[#c2410c]/40 underline-offset-2 hover:text-[#c2410c]"
+            >
+              {showCorpus ? "Hide docs" : "View 11 docs"}
+            </button>
           </p>
+          {showCorpus && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {INDEXED_CORPUS.map((doc) => (
+                <span
+                  key={doc}
+                  className="rounded border border-[rgba(31,27,22,0.12)] bg-[#efe9df]/80 px-2 py-0.5 font-mono text-[11px] text-[#1f1b16]"
+                >
+                  {doc}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded border border-[rgba(31,27,22,0.12)] bg-[#fdfbf7] px-3 py-1.5 font-mono text-xs tabular-nums text-[#1f1b16]">
