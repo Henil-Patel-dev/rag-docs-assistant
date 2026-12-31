@@ -34,7 +34,9 @@ const API_BASE = process.env.NEXT_PUBLIC_RAG_API_URL ?? "http://localhost:8000";
 
 const SAMPLE_QUESTIONS = [
   "How long is parental leave for secondary caregivers?",
-  "When is a doctor's note required for sick leave?",
+  "What is the on-call paging SLA?",
+  "What are the API rate-limit and pagination rules?",
+  "What is the office Wi-Fi password?",
 ];
 
 const SAMPLE_DEMO: { hits: Hit[]; answer: AskPayload } = {
@@ -206,6 +208,9 @@ export default function HomePage() {
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-zinc-900">
             RAG Docs Assistant
           </h1>
+          <p className="mt-1 text-xs text-zinc-600">
+            11 engineering handbook docs indexed (leave, on-call, APIs, security, SLAs) — answers cite sources or abstain.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-md border border-black/10 bg-white px-3 py-1.5 font-mono text-xs tabular-nums text-zinc-700">
@@ -247,13 +252,16 @@ export default function HomePage() {
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
-          <span>Try:</span>
+          <span>Demos:</span>
           {SAMPLE_QUESTIONS.map((sample) => (
             <button
               key={sample}
               type="button"
-              onClick={() => setQuestion(sample)}
-              className="rounded border border-black/10 bg-[#f3f1eb] px-2 py-0.5 text-left text-xs text-zinc-700 transition-colors duration-150 hover:border-black/25 hover:text-zinc-900"
+              onClick={() => {
+                setQuestion(sample);
+                void executeQuery(sample);
+              }}
+              className="rounded border border-black/10 bg-[#f3f1eb] px-2.5 py-1 text-left text-xs text-zinc-700 transition-colors duration-150 hover:border-black/25 hover:text-zinc-900"
             >
               {sample}
             </button>
